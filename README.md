@@ -161,6 +161,27 @@ Three quantitative experiments are in `experiments/`, with results in `runtime_e
 - **Compromise Resistance** — validates k-1 shares yield zero PDK information
 - **Latency Breakdown** — per-step timing: Fabric fetch, NMK unwrap, Shamir reconstruct, decrypt
 
+Run them with `python experiments/<script>.py` (add `--live` to use a running Fabric gateway). The CSV outputs are git-ignored.
+
+### Results (mock mode)
+
+Measured with the defaults: 5 peers, the mock ledger (a local JSON file in place of Fabric) and `MOCK_LLM_PRIORITY`, so no Fabric network or Gemini call is involved. Machine: 2-core x86_64 Linux, Python 3.13. Numbers on a live Fabric network will be higher, because the ledger read goes over gRPC.
+
+**Record retrieval latency** (30 reads per priority, ~26 KB record, end-to-end `total_s`):
+
+| Priority | Threshold k | Median | p95 |
+|---|---|---|---|
+| HIGH | 2 | 1.93 ms | 2.27 ms |
+| MEDIUM | 3 | 1.55 ms | 2.16 ms |
+| LOW | 4 | 0.82 ms | 1.34 ms |
+| All 90 reads | | 1.33 ms | 2.18 ms |
+
+Median per-step times across all reads: ledger fetch 0.11 ms, NMK unwrap 0.06 ms, Shamir reconstruction 0.22 ms, object-store read 0.01 ms, AES-GCM decrypt 0.01 ms.
+
+**Fault tolerance** (50 trials per failure count): records were recovered in 100% of trials while at least k of the 5 peers were up, and in 0% once fewer than k were left. For example, a HIGH record (k=2) survives 3 failed peers, and a LOW record (k=4) survives 1.
+
+**Compromise resistance:** with k−1 or fewer compromised peers, the attacker could not rebuild the key at any priority; with k or more, they could. This matches the (k, n) threshold design.
+
 ---
 
 ## Tech Stack
